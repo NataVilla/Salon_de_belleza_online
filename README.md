@@ -1,98 +1,80 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Salón de belleza online: API de citas
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API REST para un sistema de citas en línea de un salón de belleza. Es mi proyecto de software del SENA: esta primera fase deja lista la base del sistema, con la gestión de usuarios y de clientes, sobre la que se construirán las citas.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+El front que consume esta API está en [Prueba_salon_angular2](https://github.com/NataVilla/Prueba_salon_angular2).
 
-## Description
+## Tecnologías
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- **NestJS 11** con TypeScript
+- **TypeORM** y **PostgreSQL**, con migraciones
+- **class-validator** para validar los datos de entrada, con mensajes en español
+- **bcryptjs** para guardar las contraseñas con hash
+- **Jest** (pruebas unitarias y e2e) y **k6** (prueba de carga)
+- Despliegue en **Railway**
 
-## Project setup
+## Qué hace
 
-```bash
-$ npm install
-```
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/health` | Revisa que la app y la base de datos respondan (200, o 503 si la base no responde) |
+| POST | `/customers/create` | Crea un cliente |
+| GET | `/customers/all` | Lista los clientes |
+| GET | `/customers/:id` | Busca un cliente |
+| PATCH | `/customers/:id` | Actualiza un cliente |
+| DELETE | `/customers/:id` | Elimina un cliente |
+| POST | `/users/create` | Crea un usuario (la contraseña se guarda con hash) |
+| GET | `/users/all` | Lista los usuarios |
+| GET / PATCH / DELETE | `/users/:id` | Busca, actualiza o elimina un usuario |
 
-## Compile and run the project
+Detalles que cuidé:
 
-```bash
-# development
-$ npm run start
+- **Validación estricta:** se rechazan campos que no están en el DTO (por ejemplo, enviar un `id`), y cada error explica en español qué campo falló.
+- **IDs seguros:** si el `id` no es un UUID, la API responde 400 antes de consultar la base.
+- **Errores de base de datos claros:** un dato repetido (por ejemplo, un documento que ya existe) responde 400 con un mensaje entendible, en lugar de un error 500.
+- **La contraseña nunca sale en las respuestas.**
+- **Hora de Colombia:** utilidades para calcular el inicio del día y de la semana en hora de Bogotá, pensadas para las citas.
+- **Roles definidos:** cliente, estilista y administrador.
 
-# watch mode
-$ npm run start:dev
+## Cómo correrlo
 
-# production mode
-$ npm run start:prod
-```
-
-## Run tests
+Necesitas Node.js, pnpm y un PostgreSQL.
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+pnpm install
+cp .env.example .env.development   # y completa los datos de tu base
+pnpm migration:run
+pnpm start:dev                     # http://localhost:3000
 ```
 
-## Deployment
+La app carga `.env.<NODE_ENV>` (development por defecto). En Railway, las variables del sistema tienen prioridad sobre el archivo.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## Pruebas
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+pnpm test        # unitarias
+pnpm test:e2e    # e2e, necesitan un PostgreSQL real
+pnpm test:cov    # cobertura
+k6 run volume-tests/customers.load.js   # carga: 20 usuarios virtuales, p95 < 500 ms
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+## Documentación del proyecto
 
-## Resources
+En la carpeta [`docs/`](docs/) están los entregables del SENA: formulación del proyecto, mapa de procesos, requerimientos funcionales y no funcionales, casos de uso y la especificación en formato IEEE 830.
 
-Check out a few resources that may come in handy when working with NestJS:
+## Estructura
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+```
+src/
+├── customers/        # módulo de clientes
+├── users/            # módulo de usuarios
+├── common/           # pipes, filtros, decoradores, roles y hora de Bogotá
+├── config/           # variables de entorno
+└── database/         # data source y migraciones de TypeORM
+test/                 # pruebas e2e
+volume-tests/         # prueba de carga con k6
+```
 
-## Support
+## Licencia
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+MIT. Hecho por Natalia Villa.
